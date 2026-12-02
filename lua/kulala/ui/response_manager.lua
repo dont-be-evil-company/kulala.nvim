@@ -13,6 +13,9 @@ local M = {}
 
 local last_error
 
+---Directory captured when the picker opens. The picker buffer must not change it.
+local search_workspace
+
 ---A newer search must win when an older one finishes last.
 ---That happens when a live picker starts a second query while the first
 ---`vim.wait` is still running, and the first call then returns an empty list.
@@ -138,6 +141,7 @@ local function fetch_matches(query)
   local res, err = KulalaCore.search_responses {
     query = query or "",
     fuzzy = search_options().fuzzy == true,
+    workspace = search_workspace,
   }
   if not res then
     local message = err or "Failed to search responses"
@@ -222,6 +226,8 @@ end
 function M.response_from_history(entry)
   local body = entry.responseBodyText or ""
   local response_code = tonumber(entry.statusCode) or 0
+  local headers = entry.responseHeaders or {}
+  local media_type = headers["content-type"] or headers["Content-Type"]
   ---@type Response
   return {
     id = "history:" .. tostring(entry.id),
@@ -256,6 +262,7 @@ function M.response_from_history(entry)
     buf_name = "",
     line = 0,
     _kulala_core = true,
+    _kulala_media_type = type(media_type) == "string" and media_type or nil,
   }
 end
 
@@ -280,8 +287,34 @@ function M.apply_history_entry(entry)
   return response
 end
 
+local function positive_history_id(value)
+  local id = tonumber(value)
+  if not id or id <= 0 or id ~= math.floor(id) then return nil end
+  return id
+end
+
+---fzf may return the original `id\tlabel` line or only the label (`--with-nth`).
+---@param line string
+---@param index table<string, number>
+---@return number|nil
+local function history_id_from_fzf_line(line, index)
+  if type(line) ~= "string" or line == "" then return nil end
+  index = index or {}
+  if index[line] then return index[line] end
+  local prefix, rest = line:match("^(%d+)\t(.*)$")
+  local id = positive_history_id(prefix)
+  if id then return id end
+  if rest and index[rest] then return index[rest] end
+  return nil
+end
+
 ---@param id number
 function M.open_history_id(id)
+  id = positive_history_id(id)
+  if not id then
+    Logger.error("History entry id is required")
+    return
+  end
   local entry, err = KulalaCore.get_history_entry(id)
   if not entry then
     Logger.error(err or "History entry not found")
@@ -334,7 +367,7 @@ local function open_snacks()
     },
     confirm = function(ctx, item)
       ctx:close()
-      if item and item.history_id then M.open_history_id(item.history_id) end
+      if item then M.open_history_id(item.history_id or item.id) end
     end,
   }
 end
@@ -405,7 +438,7 @@ local function open_telescope()
       actions.select_default:replace(function()
         local selection = action_state.get_selected_entry()
         actions.close(prompt_bufnr)
-        if selection and selection.value and selection.value.id then M.open_history_id(selection.value.id) end
+        if selection and selection.value then M.open_history_id(selection.value.history_id or selection.value.id) end
       end)
       return true
     end,
@@ -424,12 +457,20 @@ local function remember_fzf_opts(opts)
 end
 
 local function open_fzf()
+  local line_ids = {}
   fzf.fzf_live(function(args)
     local query = fzf_query(args)
     remember_query(query)
     local lines = {}
     for _, match in ipairs(search_matches(query)) do
-      table.insert(lines, picker_item(query, match).line)
+      local item = picker_item(query, match)
+      local id = positive_history_id(item.history_id)
+      if id and item.line then
+        line_ids[item.line] = id
+        local visible = item.line:match("^%d+\t(.*)$")
+        if visible then line_ids[visible] = id end
+      end
+      table.insert(lines, item.line)
     end
     return lines
   end, {
@@ -446,7 +487,7 @@ local function open_fzf()
       ["default"] = function(selected, opts)
         remember_fzf_opts(opts)
         for _, line in ipairs(selected or {}) do
-          local id = tonumber(tostring(line):match("^(%d+)\t"))
+          local id = history_id_from_fzf_line(line, line_ids)
           if id then
             M.open_history_id(id)
             return
@@ -478,12 +519,24 @@ local function open_selector()
       return match.label or tostring(match.id)
     end,
   }, function(match)
-    if match and match.id then M.open_history_id(match.id) end
+    if match then M.open_history_id(match.id) end
   end)
+end
+
+local function current_workspace()
+  local name = vim.api.nvim_buf_get_name(0)
+  if type(name) == "string" and name ~= "" then
+    local dir = vim.fn.fnamemodify(name, ":p:h")
+    if dir ~= "" and vim.fn.isdirectory(dir) == 1 then return dir end
+  end
+  local cwd = vim.uv.cwd()
+  if type(cwd) == "string" and cwd ~= "" then return cwd end
+  return nil
 end
 
 M.open = function()
   last_error = nil
+  search_workspace = current_workspace()
   if has_fzf and type(fzf.fzf_live) == "function" then
     local ok = pcall(open_fzf)
     if ok then return end
@@ -518,6 +571,7 @@ M._test = {
     end
     return items
   end,
+  history_id_from_fzf_line = history_id_from_fzf_line,
 }
 
 return M

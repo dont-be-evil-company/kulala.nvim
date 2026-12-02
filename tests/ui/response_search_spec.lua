@@ -70,6 +70,19 @@ describe("response history search", function()
     assert.are.same({ ok = true }, response.json)
   end)
 
+  it("reads a history id from an fzf line or its visible label", function()
+    local index = {
+      ["9\tGET 200 · Login"] = 9,
+      ["GET 200 · Login"] = 9,
+    }
+    local from_line = ResponseManager._test.history_id_from_fzf_line
+    assert.are.equal(9, from_line("9\tGET 200 · Login", index))
+    assert.are.equal(9, from_line("GET 200 · Login", index))
+    assert.are.equal(4, from_line("4\tPOST 201 · Create", {}))
+    assert.is_nil(from_line("enter", index))
+    assert.is_nil(from_line("0\tGET 200 · Login", {}))
+  end)
+
   it("keeps a match visible when the label does not contain the query", function()
     local label = "GET 200 · Login · https://example.com/x · 2026"
     local matches = { { id = 7, label = label } }

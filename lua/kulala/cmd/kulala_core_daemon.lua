@@ -36,6 +36,22 @@ local function pid_alive(pid)
   return err == "EPERM"
 end
 
+local function mtime_ns(path)
+  local stat = vim.uv.fs_stat(path)
+  if not stat or not stat.mtime then return nil end
+  return stat.mtime.sec * 1000000000 + (stat.mtime.nsec or 0)
+end
+
+---A rebuilt kulala-core keeps the same version string, so the running daemon
+---would otherwise keep serving the previous binary.
+local function process_older_than_exe(exe, pid)
+  if not pid_alive(pid) then return false end
+  local exe_ns = mtime_ns(exe)
+  local proc_ns = mtime_ns("/proc/" .. tostring(pid))
+  if not exe_ns or not proc_ns then return false end
+  return exe_ns > proc_ns
+end
+
 local function sanitize_version(version)
   local cleaned = vim.trim(tostring(version or "")):gsub("[^A-Za-z0-9._%-]", "_")
   if cleaned == "" then return "unknown" end
@@ -420,40 +436,80 @@ local function start_open(exe, data_dir, env)
       end
       connect_meta(meta, generation, deadline)
     end
-    local existing = read_meta(meta_file)
-    if existing then
-      connect_meta(existing, generation, deadline)
-      return
-    end
-    local owned = try_lock(lock_file)
-    if not owned and lock_is_stale(lock_file, meta_file) then
-      pcall(vim.uv.fs_unlink, lock_file)
-      owned = try_lock(lock_file)
-    end
-    if not owned then
+    local function open_or_spawn()
+      if state.generation ~= generation then return end
+      local existing = read_meta(meta_file)
+      if existing and process_older_than_exe(exe, existing.pid) then
+        if vim.uv.now() >= deadline then
+          fail_open(generation, "kulala-core daemon did not become ready")
+          return
+        end
+        local pid = existing.pid
+        pcall(vim.uv.kill, pid, 15)
+        local function wait_exit()
+          if state.generation ~= generation then return end
+          if pid_alive(pid) and vim.uv.now() < deadline then
+            vim.defer_fn(wait_exit, 50)
+            return
+          end
+          open_or_spawn()
+        end
+        wait_exit()
+        return
+      end
+      if existing then
+        connect_meta(existing, generation, deadline)
+        return
+      end
+      local owned = try_lock(lock_file)
+      if not owned and lock_is_stale(lock_file, meta_file) then
+        pcall(vim.uv.fs_unlink, lock_file)
+        owned = try_lock(lock_file)
+      end
+      if not owned then
+        poll_meta(meta_file, generation, deadline, after_meta)
+        return
+      end
+      local handle = spawn_daemon(exe, env)
+      if not handle then
+        pcall(vim.uv.fs_unlink, lock_file)
+        fail_open(generation, "failed to spawn kulala-core daemon")
+        return
+      end
       poll_meta(meta_file, generation, deadline, after_meta)
-      return
     end
-    local handle = spawn_daemon(exe, env)
-    if not handle then
-      pcall(vim.uv.fs_unlink, lock_file)
-      fail_open(generation, "failed to spawn kulala-core daemon")
-      return
-    end
-    poll_meta(meta_file, generation, deadline, after_meta)
+    open_or_spawn()
   end)
 end
 
 local function ensure(exe, data_dir, env, cb)
+  local function begin()
+    state.waiters[#state.waiters + 1] = cb
+    if state.opening then return end
+    state.opening = true
+    state.generation = state.generation + 1
+    start_open(exe, data_dir, env)
+  end
   if state.sock and state.hello_ok and not state.sock:is_closing() then
-    cb(true)
+    if not process_older_than_exe(exe, state.pid) then
+      cb(true)
+      return
+    end
+    local pid = state.pid
+    pcall(vim.uv.kill, pid, 15)
+    on_disconnect()
+    local deadline = vim.uv.now() + 2000
+    local function wait_exit()
+      if pid_alive(pid) and vim.uv.now() < deadline then
+        vim.defer_fn(wait_exit, 50)
+        return
+      end
+      begin()
+    end
+    wait_exit()
     return
   end
-  state.waiters[#state.waiters + 1] = cb
-  if state.opening then return end
-  state.opening = true
-  state.generation = state.generation + 1
-  start_open(exe, data_dir, env)
+  begin()
 end
 
 local function send_cancel(id)

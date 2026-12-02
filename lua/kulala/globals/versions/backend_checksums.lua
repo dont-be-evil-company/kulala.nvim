@@ -1,9 +1,9 @@
 local sha256digests = {}
 
-sha256digests["kulala-core-darwin-arm64"] = "2389f23a6aebaf66a61607aed8790addb20c59c1cf5d9d4d43c840e71189e5b1"
-sha256digests["kulala-core-darwin-x86_64"] = "25413d7ba51684190efbb8c89b0155e1926292c5578545ce7dc5b7da149e8519"
-sha256digests["kulala-core-linux-aarch64"] = "920711c0f740eaa01b09bc53b66e60e43e4728c042133f02ecdb74aec52d3733"
-sha256digests["kulala-core-linux-x86_64"] = "e97596da46af7c2039e99e551858681113e2cc0d1545d7e45d27737a0ea655fe"
-sha256digests["kulala-core-windows-x86_64.exe"] = "2eb2f192f01359925e69e77d5b61498a0274be406246b925d6e459d4570d21ff"
+sha256digests["kulala-core-darwin-arm64"] = "a2ebd5ba18a7e49da531a92c75339a4503e2ca1a26dc0c019b392af110bd0c95"
+sha256digests["kulala-core-darwin-x86_64"] = "3e613804efb621f32c2a2e36f0fff8c5a3641c2044d8c6f315150df5564bc63c"
+sha256digests["kulala-core-linux-aarch64"] = "75c1e01229ef545623ef83dfaece60da51260bd9f12f798fd29c9171d7be4361"
+sha256digests["kulala-core-linux-x86_64"] = "fab4e231b44e7b0cb9775bf6bb0862137856b2cae10da0daded07c197e6c578e"
+sha256digests["kulala-core-windows-x86_64.exe"] = "dda1786ea1b4827c1bbdd1ce04274e5deb42154516950d39038a70d167210101"
 
 return sha256digests

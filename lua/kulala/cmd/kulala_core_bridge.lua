@@ -800,7 +800,7 @@ function M.apply_jq_filter(opts, cwd)
 end
 
 ---Search persisted request history (`request_history` in kulala-core).
----@param opts { query?: string, fuzzy?: boolean, limit?: number, fuzzyLimit?: number }
+---@param opts { query?: string, fuzzy?: boolean, limit?: number, fuzzyLimit?: number, workspace?: string }
 ---@param cwd string|nil
 ---@return table|nil result `{ success, fuzzy?, matches?, error? }`
 ---@return string|nil err
@@ -812,6 +812,7 @@ function M.search_responses(opts, cwd)
     fuzzy = opts.fuzzy,
     limit = opts.limit,
     fuzzyLimit = opts.fuzzyLimit,
+    workspace = opts.workspace,
   }
   local job = M.invoke(payload, cwd, { track = "search" })
   local res = decode_action_response(job.stdout)
@@ -830,7 +831,22 @@ end
 ---@return string|nil err
 function M.get_history_entry(id, cwd)
   M.require_enabled()
-  local payload = { action = "get_history_entry", id = id }
+  local history_id = tonumber(id)
+  if not history_id or history_id <= 0 or history_id ~= math.floor(history_id) then
+    return nil, "History entry id is required"
+  end
+  -- historyId survives the daemon, which uses id as its own request id and then drops it.
+  local response_format = CONFIG.get().response_format or {}
+  local payload = {
+    action = "get_history_entry",
+    id = history_id,
+    historyId = history_id,
+    responseFormat = {
+      indent = response_format.indent,
+      expand_tabs = response_format.expand_tabs,
+      sort_keys = response_format.sort_keys,
+    },
+  }
   local job = M.invoke(payload, cwd)
   local res = decode_action_response(job.stdout)
   if res and res.success == true and type(res.entry) == "table" then return res.entry, nil end
