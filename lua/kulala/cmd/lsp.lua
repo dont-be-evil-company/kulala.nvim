@@ -184,9 +184,8 @@ local function folding()
   return ranges
 end
 
-local function initialize(attached_buf)
-  return function(params)
-    local ft = params.rootPath:sub(2)
+local function initialize(attached_buf, ft)
+  return function()
     local capabilities
 
     if Fs.is_http_script_file(ft, attached_buf) then
@@ -218,9 +217,9 @@ local function initialize(attached_buf)
   end
 end
 
-local function handlers_for(attached_buf)
+local function handlers_for(attached_buf, ft)
   return {
-    ["initialize"] = initialize(attached_buf),
+    ["initialize"] = initialize(attached_buf, ft),
     ["textDocument/completion"] = function()
       -- handled asynchronously in srv.request
       return { isIncomplete = false, items = {} }
@@ -246,8 +245,8 @@ local function set_current_buf(params)
   state.current_line = vim.api.nvim_win_get_cursor(win)[1]
 end
 
-local function new_server(attached_buf)
-  local handlers = handlers_for(attached_buf)
+local function new_server(attached_buf, ft)
+  local handlers = handlers_for(attached_buf, ft)
 
   local function server(dispatchers)
     local closing = false
@@ -369,21 +368,19 @@ M.restart_all = function()
 end
 
 function M.start_lsp(buf, ft)
-  local server = new_server(buf)
+  if not vim.api.nvim_buf_is_valid(buf) or not vim.api.nvim_buf_is_loaded(buf) then return end
+  ft = ft or vim.api.nvim_get_option_value("filetype", { buf = buf })
+  if ft ~= "http" and ft ~= "rest" and not Fs.is_http_script_file(ft, buf) then return end
 
-  local dispatchers = {
-    on_exit = function(code, signal)
-      Logger.error("Server exited with code " .. code .. " and signal " .. signal)
-    end,
-  }
+  local server = new_server(buf, ft)
 
   local actions = code_actions_http()
 
   local client_id = vim.lsp.start({
     name = M.name,
     cmd = server,
-    root_dir = ft,
-    bufnr = buf,
+    -- Keep clients separated by filetype without encoding it in a workspace path.
+    init_options = { filetype = ft },
     on_attach = function(client, bufnr)
       if ft == "http" or ft == "rest" then Diagnostics.setup(bufnr) end
       if Config.options.lsp.on_attach then Config.options.lsp.on_attach(client, bufnr) end
@@ -392,7 +389,15 @@ function M.start_lsp(buf, ft)
       acc[action.command] = action.fn
       return acc
     end),
-  }, dispatchers)
+  }, {
+    bufnr = buf,
+    reuse_client = function(client, config)
+      return client.name == config.name
+        and not client:is_stopped()
+        and client.config.init_options ~= nil
+        and client.config.init_options.filetype == config.init_options.filetype
+    end,
+  })
 
   return client_id
 end
