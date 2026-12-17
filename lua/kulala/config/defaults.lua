@@ -30,6 +30,15 @@ local M = {
     -- Optional override for download url
     download_url = "https://core.kulala.app/releases/%s/%s",
     download_tool = "curl", -- or "wget"
+    -- Optional absolute paths to curl, jq, and node. When set, kulala-core
+    -- runs that binary and does not extract the bundled one. An environment
+    -- variable (KULALA_CURL_PATH, KULALA_JQ_PATH, KULALA_NODE_PATH) wins.
+    -- Leave nil to use kulala.config.yaml when it sets core.overrides,
+    -- otherwise the bundled tools. On managed Windows, curl_path can point at
+    -- the system curl, for example [[C:\Windows\System32\curl.exe]].
+    curl_path = nil,
+    jq_path = nil,
+    node_path = nil,
   },
   -- Restore request history and UI after sourcing a vim session (:h 'sessionoptions' globals).
   session = {

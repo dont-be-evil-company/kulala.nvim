@@ -24,6 +24,9 @@
 ---@field data_dir string|nil Override for kulala-core data dir
 ---@field download_url string|"https://core.kulala.app/releases/%s/%s" Override for download url
 ---@field download_tool "curl"|"wget"|string curl or wget or full path to the download curl or wget
+---@field curl_path string|nil Absolute path to curl; nil uses the bundled binary
+---@field jq_path string|nil Absolute path to jq; nil uses the bundled binary
+---@field node_path string|nil Absolute path to node; nil uses the bundled binary
 
 ---@class KulalaDefaultConfigSession
 ---@field restore boolean Restore request history and UI after sourcing a vim session

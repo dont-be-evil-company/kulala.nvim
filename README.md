@@ -51,9 +51,8 @@ It allows you to make HTTP requests from within Neovim.
 > To request a license token,
 > please open an issue using the [license request template].
 
-
 ## Features
-  
+
 - Protocols: HTTP, gRPC, GraphQL, OpenAPI/Swagger explorer, WebSocket, Streaming
 - Variables: Environment, Document, Request, Dynamic, Prompt, `http-client.env` files
 - `$kulala.env` and `$kulala.defaults` in `http-client.env.json` for shared vars, default HTTP headers, and curl options
@@ -88,6 +87,26 @@ It allows you to make HTTP requests from within Neovim.
 Via [lazy.nvim](https://github.com/folke/lazy.nvim):
 
 ### Configuration
+
+kulala-core embeds curl, jq, and Node. An absolute path overrides the bundled binary. Precedence is the environment variable (`KULALA_CURL_PATH`, `KULALA_JQ_PATH`, `KULALA_NODE_PATH`), then `kulala_core.curl_path`, `jq_path`, or `node_path` when that variable is unset, then `kulala.config.yaml`, then the bundled binary.
+
+`kulala.config.yaml` is optional:
+
+- Linux: `$XDG_CONFIG_HOME/kulala/kulala.config.yaml`, or `~/.config/kulala/kulala.config.yaml`
+- macOS: `~/Library/Application Support/kulala/kulala.config.yaml`
+- Windows: `%AppData%\kulala\kulala.config.yaml`
+
+```yaml
+# yaml-language-server: $schema=https://kulala.app/kulala.config.schema.json
+---
+core:
+  overrides:
+    curl: path-here
+    jq: path-here
+    node: path-here
+```
+
+A relative or missing path is an error and does not fall back to the bundled binary. On managed Windows, `curl` can be `C:\Windows\System32\curl.exe`. See [External tools](https://kulala.app/usage/external-tools).
 
 ```lua
 require("lazy").setup({
@@ -129,6 +148,15 @@ require("lazy").setup({
         download_url = "https://core.kulala.app/releases/%s/%s",
         -- "curl" or "wget" or full path to "curl" or "wget" executable.
         download_tool = "curl",
+        -- Optional absolute paths to curl, jq, and node. When set, kulala-core
+        -- runs that binary and does not extract the bundled one. An environment
+        -- variable (KULALA_CURL_PATH, KULALA_JQ_PATH, KULALA_NODE_PATH) wins.
+        -- Leave nil to use kulala.config.yaml when it sets core.overrides,
+        -- otherwise the bundled tools. On managed Windows, curl_path can point at
+        -- the system curl, for example [[C:\Windows\System32\curl.exe]].
+        curl_path = nil,
+        jq_path = nil,
+        node_path = nil,
       },
       -- Restore request history and UI after sourcing a vim session.
       -- Requires `set sessionoptions+=globals` in your Neovim config.
@@ -421,8 +449,6 @@ check out [curl.nvim][curl-nvim].
 Different to this project,
 but also a great option if you just want to make quick
 HTTP requests from within Neovim.
-
-
 
 [restnvim-unarchived-post]: https://github.com/rest-nvim/rest.nvim/issues/398#issue-2442747909
 [badge-discord]: https://the-dont-be-evil-company.com/assets/badges/discord.svg

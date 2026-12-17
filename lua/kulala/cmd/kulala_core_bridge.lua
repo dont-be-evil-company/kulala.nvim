@@ -108,7 +108,7 @@ end
 local function env_with_data_dir()
   local env = vim.fn.environ()
   env.KULALA_CORE_DATA_DIR = M.effective_data_dir()
-  return env
+  return CONFIG.apply_tool_paths(env)
 end
 
 ---Subprocess timeout (ms). Uses `kulala_core.timeout`, else 1 minute.

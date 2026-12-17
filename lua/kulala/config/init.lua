@@ -110,4 +110,24 @@ M.get = function()
   return M.options
 end
 
+---Copy configured curl, jq, and node paths onto a kulala-core environment.
+---An environment variable that is already set wins. A blank setting leaves it in place.
+---@param env table<string, string>
+---@return table<string, string>
+function M.apply_tool_paths(env)
+  local core = M.get().kulala_core or {}
+  local function set(key, value)
+    if type(value) ~= "string" then return end
+    local trimmed = vim.trim(value)
+    if trimmed == "" then return end
+    local current = env[key]
+    if type(current) == "string" and vim.trim(current) ~= "" then return end
+    env[key] = trimmed
+  end
+  set("KULALA_CURL_PATH", core.curl_path)
+  set("KULALA_JQ_PATH", core.jq_path)
+  set("KULALA_NODE_PATH", core.node_path)
+  return env
+end
+
 return M

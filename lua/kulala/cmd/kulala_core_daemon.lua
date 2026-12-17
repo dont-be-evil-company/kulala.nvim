@@ -583,7 +583,7 @@ function M.request(spec, on_done, on_unavailable)
       finish(entry, { code = 124, stdout = "", stderr = "kulala-core subprocess timed out" })
     end)
   end
-  local process_env = vim.fn.environ()
+  local process_env = require("kulala.config").apply_tool_paths(vim.fn.environ())
 
   ensure(spec.exe, spec.data_dir, spec.env, function(ok, err)
     if entry.done then return end
@@ -697,7 +697,7 @@ function M.open_websocket(exe, data_dir, env, connect, handlers, cwd)
 
   state.seq = state.seq + 1
   local id = "ws" .. tostring(state.seq)
-  local process_env = vim.fn.environ()
+  local process_env = require("kulala.config").apply_tool_paths(vim.fn.environ())
   shim._id = id
   local entry = {
     id = id,
