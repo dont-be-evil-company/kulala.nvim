@@ -48,8 +48,12 @@ It allows you to make HTTP requests from within Neovim.
 > Kulala-Core went private and closed-source,
 > All Kulala tools require a license token to run.
 >
-> To request a license token,
-> please open an issue using the [license request template].
+> The easiest way to obtain your personal license token is through the
+> [Kulala License Center](https://core.kulala.app/request).
+>
+> Sign in with GitHub, submit your request, wait for approval,
+> and return to claim your token.
+> No Discord or Reddit account is required.
 
 ## Features
 
