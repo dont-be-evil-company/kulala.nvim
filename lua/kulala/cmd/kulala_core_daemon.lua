@@ -136,10 +136,19 @@ local function spawn_daemon(exe, env)
   local stdin = ignore_fd("r")
   local stdout = ignore_fd("w")
   local stderr = ignore_fd("w")
+  local cmd, args = exe, { "--daemon" }
+  if is_win then
+    -- A detached process has no console, so Windows opens a visible one for each
+    -- console tool the daemon runs, such as curl. A hidden cmd.exe gives the daemon
+    -- a windowless console to share, and `start` lets it outlive Neovim.
+    cmd = "cmd.exe"
+    args = { "/d", "/s", "/c", ('"start "" /b "%s" --daemon"'):format((exe:gsub("/", "\\"))) }
+  end
   local handle
-  handle = vim.uv.spawn(exe, {
-    args = { "--daemon" },
-    detached = true,
+  handle = vim.uv.spawn(cmd, {
+    args = args,
+    detached = not is_win,
+    verbatim = is_win,
     hide = true,
     env = env_list(env),
     stdio = { stdin, stdout, stderr },
