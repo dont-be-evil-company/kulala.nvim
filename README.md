@@ -36,7 +36,7 @@ It allows you to make HTTP requests from within Neovim.
 [Kulala Desktop][kulala-desktop] •
 [Kulala for Visual Studio Code][kulala.vscode] •
 [Kulala Core][kulala-core]
-[Kulala Github Action][kulala-github-action]
+[Kulala GitHub Action][kulala-github-action]
 
 ---
 
